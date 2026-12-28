@@ -1,0 +1,11 @@
+{
+  "name": "agent-receipt",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Your AI agent said done. Agent Receipt checks if it actually did it.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "license": "MIT"
+}

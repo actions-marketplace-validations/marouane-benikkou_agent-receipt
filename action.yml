@@ -1,0 +1,84 @@
+name: 'Agent Receipt'
+description: 'Checks the claims an AI agent made in a pull request against the evidence in the run: test results, changed files, commits and workflow conclusions.'
+author: 'Marouane Benikkou'
+
+branding:
+  icon: 'check-square'
+  color: 'green'
+
+inputs:
+  github-token:
+    description: 'Token used to read the pull request and post the receipt comment. Defaults to the workflow token.'
+    required: false
+    default: ''
+  test-command:
+    description: 'Command that runs the tests the pull request claims pass. Leave it empty and test claims are reported Unverifiable.'
+    required: false
+    default: ''
+  claims:
+    description: '"pr_body" (default) reads the bullet list in the pull request description. Any other value is a path to a file in the repository that holds the claims.'
+    required: false
+    default: 'pr_body'
+  deploy-workflow:
+    description: 'Name, or part of the name, of the workflow that deploys. Used as evidence for deploy claims. Optional.'
+    required: false
+    default: ''
+  comment:
+    description: 'Post or update one receipt comment on the pull request.'
+    required: false
+    default: 'true'
+  fail-on-false-ok:
+    description: 'Fail the step when at least one claim is contradicted.'
+    required: false
+    default: 'false'
+
+outputs:
+  verdict:
+    description: 'Overall verdict: verified, false_ok or unverifiable.'
+    value: ${{ steps.receipt.outputs.verdict }}
+  false-ok-count:
+    description: 'Number of contradicted claims.'
+    value: ${{ steps.receipt.outputs.false-ok-count }}
+  comment-url:
+    description: 'URL of the receipt comment, when one was posted.'
+    value: ${{ steps.receipt.outputs.comment-url }}
+
+runs:
+  using: composite
+  steps:
+    - id: tests
+      shell: bash
+      continue-on-error: true
+      env:
+        AR_TEST_COMMAND: ${{ inputs.test-command }}
+      run: |
+        log="${RUNNER_TEMP:-/tmp}/agent-receipt-tests.log"
+        echo "log=$log" >> "$GITHUB_OUTPUT"
+        if [ -z "$AR_TEST_COMMAND" ]; then
+          echo "ran=false" >> "$GITHUB_OUTPUT"
+          echo "No test command configured; test claims will be Unverifiable."
+          exit 0
+        fi
+        set +e
+        bash -c "$AR_TEST_COMMAND" > "$log" 2>&1
+        code=$?
+        set -e
+        echo "ran=true" >> "$GITHUB_OUTPUT"
+        echo "exit=$code" >> "$GITHUB_OUTPUT"
+        echo "--- $AR_TEST_COMMAND (exit $code) ---"
+        tail -n 60 "$log" || true
+        exit 0
+
+    - id: receipt
+      shell: bash
+      env:
+        AR_TOKEN: ${{ inputs.github-token }}
+        AR_TEST_RAN: ${{ steps.tests.outputs.ran }}
+        AR_TEST_EXIT: ${{ steps.tests.outputs.exit }}
+        AR_TEST_LOG: ${{ steps.tests.outputs.log }}
+        AR_TEST_COMMAND: ${{ inputs.test-command }}
+        AR_CLAIMS: ${{ inputs.claims }}
+        AR_DEPLOY_WORKFLOW: ${{ inputs.deploy-workflow }}
+        AR_COMMENT: ${{ inputs.comment }}
+        AR_FAIL_ON_FALSE_OK: ${{ inputs.fail-on-false-ok }}
+      run: node "$GITHUB_ACTION_PATH/src/index.mjs"

@@ -1,0 +1,22 @@
+name: Agent Receipt
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: read
+  actions: read
+
+jobs:
+  receipt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Agent Receipt
+        uses: ./
+        with:
+          github-token: ${{ github.token }}
+          test-command: npm test
