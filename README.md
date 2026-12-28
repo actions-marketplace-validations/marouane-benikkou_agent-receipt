@@ -4,7 +4,7 @@
 
 > **Your AI agent said "done". Agent Receipt checks if it actually did it.**
 
-Built by [Marouane Benikkou](https://github.com/marouane-benikkou).
+Built by [Marouane Benikkou](https://github.com/marouane-benikkou). Listed on the GitHub Marketplace as [Agent Receipt Checker](https://github.com/marketplace/actions/agent-receipt-checker).
 
 A GitHub Action for pull requests written by an AI agent. It reads what the agent claimed it did, compares each claim with the evidence the runner can actually see (test exit status, the diff, the commits, workflow conclusions), and posts one comment with a verdict per claim.
 
