@@ -72,7 +72,7 @@ runs:
     - id: receipt
       shell: bash
       env:
-        AR_TOKEN: ${{ inputs.github-token }}
+        AR_TOKEN: ${{ inputs.github-token || github.token }}
         AR_TEST_RAN: ${{ steps.tests.outputs.ran }}
         AR_TEST_EXIT: ${{ steps.tests.outputs.exit }}
         AR_TEST_LOG: ${{ steps.tests.outputs.log }}
