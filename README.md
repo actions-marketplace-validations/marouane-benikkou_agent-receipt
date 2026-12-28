@@ -98,6 +98,8 @@ Three real pull requests in this repository, each with the comment the Action po
 
 The demo page with all three side by side: **https://marouane-benikkou.github.io/agent-receipt/**
 
+The install itself is tested end to end in [agent-receipt-selftest](https://github.com/marouane-benikkou/agent-receipt-selftest): a separate repository whose workflow uses `marouane-benikkou/agent-receipt@v1` and nothing else, with [a pull request](https://github.com/marouane-benikkou/agent-receipt-selftest/pull/1) where the comment above was produced by the published tag.
+
 ## What it cannot catch
 
 This is the honest part, and it is the point of the project.
