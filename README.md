@@ -88,7 +88,15 @@ One comment per pull request, updated in place on every push, so the pull reques
 
 ## Demo
 
-<!-- DEMO -->
+Three real pull requests in this repository, each with the comment the Action posted:
+
+| Pull request | What the agent claimed | Verdict |
+| --- | --- | --- |
+| [#1 Move the counts line into src/lib/summary.mjs](https://github.com/marouane-benikkou/agent-receipt/pull/1#issuecomment-8153165679) | tests pass, two files added | ✅ Verified |
+| [#2 Add retry backoff for flaky API calls](https://github.com/marouane-benikkou/agent-receipt/pull/2#issuecomment-8153171234) | tests pass, a module added that is not in the diff | ❌ False OK |
+| [#3 Catch more test phrasings](https://github.com/marouane-benikkou/agent-receipt/pull/3#issuecomment-8153176727) | tests pass, plus a quality claim nothing can check | ⚠️ Unverifiable |
+
+The demo page with all three side by side: **https://marouane-benikkou.github.io/agent-receipt/**
 
 ## What it cannot catch
 

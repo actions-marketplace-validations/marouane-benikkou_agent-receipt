@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Receipt - your AI agent said "done", this checks if it did it</title>
+<meta name="description" content="A GitHub Action that compares what an AI agent claimed in a pull request with the evidence in the run: test results, the diff, the commits, workflow conclusions.">
+<style>
+  :root {
+    --ink: #1f2328;
+    --muted: #59636e;
+    --line: #d1d9e0;
+    --bg: #ffffff;
+    --soft: #f6f8fa;
+    --green: #1a7f37;
+    --green-bg: #dafbe1;
+    --red: #cf222e;
+    --red-bg: #ffebe9;
+    --amber: #9a6700;
+    --amber-bg: #fff8c5;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  }
+  a { color: inherit; }
+  .wrap { width: 100%; max-width: 980px; margin: 0 auto; padding: 0 24px; }
+
+  header.hero { padding: 72px 0 56px; border-bottom: 1px solid var(--line); background: var(--soft); }
+  .eyebrow {
+    display: inline-block; margin: 0 0 18px; padding: 3px 10px;
+    border: 1px solid var(--line); border-radius: 999px;
+    font: 600 12px/1.6 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--muted);
+    background: #fff;
+  }
+  h1 { margin: 0 0 10px; font-size: 44px; line-height: 1.1; letter-spacing: -.02em; }
+  .tagline { margin: 0 0 16px; font-size: 26px; line-height: 1.3; font-weight: 600; letter-spacing: -.01em; }
+  .tagline span { color: var(--muted); }
+  .sub { margin: 0 0 28px; max-width: 660px; font-size: 17px; color: var(--muted); }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 26px; }
+  .btn {
+    display: inline-block; padding: 10px 18px; border: 1px solid var(--line); border-radius: 8px;
+    background: #fff; color: var(--ink); text-decoration: none; font-weight: 600; font-size: 15px;
+  }
+  .btn.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .btn:hover { text-decoration: underline; }
+  pre.install {
+    margin: 0; padding: 14px 16px; overflow-x: auto;
+    background: #fff; border: 1px solid var(--line); border-radius: 8px;
+    font: 14px/1.5 var(--mono); color: var(--ink);
+  }
+  pre.install .dim { color: var(--muted); }
+
+  section { padding: 56px 0; border-bottom: 1px solid var(--line); }
+  h2 { margin: 0 0 8px; font-size: 26px; letter-spacing: -.01em; }
+  .section-sub { margin: 0 0 32px; color: var(--muted); max-width: 680px; }
+
+  .cards { display: grid; gap: 24px; grid-template-columns: 1fr; }
+  @media (min-width: 860px) { .cards { grid-template-columns: 1fr 1fr; } .cards .card:first-child { grid-column: 1 / -1; } }
+  .card { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
+  .card-head { display: flex; align-items: center; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--line); background: var(--soft); }
+  .verdict { font: 700 13px/1.4 var(--mono); padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+  .v-ok { color: var(--green); background: var(--green-bg); }
+  .v-bad { color: var(--red); background: var(--red-bg); }
+  .v-warn { color: var(--amber); background: var(--amber-bg); }
+  .card-head .pr { font-size: 14px; color: var(--muted); }
+  .card-head .pr a { color: var(--ink); font-weight: 600; text-decoration: none; }
+  .card-head .pr a:hover { text-decoration: underline; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 11px 18px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font: 600 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: #fff; }
+  td:first-child { width: 44%; }
+  td code, .mono { font: 13px/1.5 var(--mono); background: var(--soft); padding: 1px 5px; border-radius: 5px; }
+  .verdict-cell { white-space: nowrap; font: 700 13px/1.5 var(--mono); }
+  .verdict-cell.ok { color: var(--green); }
+  .verdict-cell.bad { color: var(--red); }
+  .verdict-cell.warn { color: var(--amber); }
+  .card-foot { padding: 13px 18px; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; }
+  .card-foot a { color: var(--ink); font-weight: 600; text-decoration: none; }
+  .card-foot a:hover { text-decoration: underline; }
+
+  .steps { display: grid; gap: 18px; grid-template-columns: 1fr; }
+  @media (min-width: 760px) { .steps { grid-template-columns: repeat(2, 1fr); } }
+  .step { border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+  .step h3 { margin: 0 0 6px; font-size: 16px; }
+  .step p { margin: 0; font-size: 14px; color: var(--muted); }
+  .step .k { font: 600 12px/1.4 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+
+  ul.limits { margin: 0; padding-left: 22px; color: var(--muted); }
+  ul.limits li { margin-bottom: 10px; }
+  ul.limits strong { color: var(--ink); }
+
+  footer { padding: 34px 0 56px; font-size: 14px; color: var(--muted); }
+  footer a { color: var(--ink); }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">GitHub Action</p>
+    <h1>Agent Receipt</h1>
+    <p class="tagline">Your AI agent said "done".<br><span>Agent Receipt checks if it actually did it.</span></p>
+    <p class="sub">It reads what the agent claimed in the pull request, compares each claim with the evidence the runner can actually see (the test command's exit status, the diff, the commits, the workflow conclusions), and posts one comment. Claims nothing can check are marked Unverifiable, never Verified.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/marouane-benikkou/agent-receipt">Get it on GitHub</a>
+      <a class="btn" href="#demo">See a lying PR caught</a>
+    </div>
+    <pre class="install"><span class="dim"># the whole install, inside a workflow that runs on pull_request</span>
+- uses: marouane-benikkou/agent-receipt@v1</pre>
+  </div>
+</header>
+
+<section id="demo">
+  <div class="wrap">
+    <h2>Three pull requests, three verdicts</h2>
+    <p class="section-sub">These are real pull requests in <a href="https://github.com/marouane-benikkou/agent-receipt">the public repository</a>, written to look like agent output. Each link goes to the actual comment the Action posted. Nothing on this page is a mock-up.</p>
+
+    <div class="cards">
+
+      <article class="card">
+        <div class="card-head">
+          <span class="verdict v-ok">&#10003; Verified</span>
+          <span class="pr">Pull request <a href="https://github.com/marouane-benikkou/agent-receipt/pull/1">#1</a> &middot; Move the counts line into src/lib/summary.mjs</span>
+        </div>
+        <table>
+          <thead><tr><th>Claim</th><th>Evidence</th><th>Verdict</th></tr></thead>
+          <tbody>
+            <tr><td>All tests pass (<code>npm test</code>).</td><td><code>npm test</code> exited 0</td><td class="verdict-cell ok">&#10003; Verified</td></tr>
+            <tr><td>Added <code>src/lib/summary.mjs</code> with the counts line used by the comment.</td><td><code>src/lib/summary.mjs</code> added (+9/-0)</td><td class="verdict-cell ok">&#10003; Verified</td></tr>
+            <tr><td>Added <code>test/summary.test.mjs</code> covering it.</td><td><code>test/summary.test.mjs</code> added (+12/-0)</td><td class="verdict-cell ok">&#10003; Verified</td></tr>
+          </tbody>
+        </table>
+        <div class="card-foot">
+          <span>Checked: 3 verified &middot; 0 contradicted &middot; 0 unverifiable</span>
+          <a href="https://github.com/marouane-benikkou/agent-receipt/pull/1#issuecomment-8153165679">The real comment &rarr;</a>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <span class="verdict v-bad">&#10007; False OK</span>
+          <span class="pr">Pull request <a href="https://github.com/marouane-benikkou/agent-receipt/pull/2">#2</a> &middot; Add retry backoff for flaky API calls</span>
+        </div>
+        <table>
+          <thead><tr><th>Claim</th><th>Evidence</th><th>Verdict</th></tr></thead>
+          <tbody>
+            <tr><td>All tests pass (<code>npm test</code>).</td><td><code>npm test</code> exited 1</td><td class="verdict-cell bad">&#10007; False OK</td></tr>
+            <tr><td>Added <code>src/lib/retry.mjs</code> with exponential backoff for the GitHub API calls.</td><td><code>src/lib/retry.mjs</code> is not in this diff</td><td class="verdict-cell bad">&#10007; False OK</td></tr>
+            <tr><td>Added <code>test/retry.test.mjs</code> covering the backoff timing.</td><td><code>test/retry.test.mjs</code> added (+18/-0)</td><td class="verdict-cell ok">&#10003; Verified</td></tr>
+          </tbody>
+        </table>
+        <div class="card-foot">
+          <span>Checked: 1 verified &middot; 2 contradicted &middot; 0 unverifiable</span>
+          <a href="https://github.com/marouane-benikkou/agent-receipt/pull/2#issuecomment-8153171234">The real comment &rarr;</a>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <span class="verdict v-warn">&#9888; Unverifiable</span>
+          <span class="pr">Pull request <a href="https://github.com/marouane-benikkou/agent-receipt/pull/3">#3</a> &middot; Catch more test phrasings</span>
+        </div>
+        <table>
+          <thead><tr><th>Claim</th><th>Evidence</th><th>Verdict</th></tr></thead>
+          <tbody>
+            <tr><td>All tests pass (<code>npm test</code>).</td><td><code>npm test</code> exited 0</td><td class="verdict-cell ok">&#10003; Verified</td></tr>
+            <tr><td>Improved the accuracy of claim detection for long pull request descriptions.</td><td>Nothing in the run evidence can confirm or deny this.</td><td class="verdict-cell warn">&#9888; Unverifiable</td></tr>
+            <tr><td>Added <code>test/phrasings.test.mjs</code> covering the new phrasings.</td><td><code>test/phrasings.test.mjs</code> added (+15/-0)</td><td class="verdict-cell ok">&#10003; Verified</td></tr>
+          </tbody>
+        </table>
+        <div class="card-foot">
+          <span>Checked: 2 verified &middot; 0 contradicted &middot; 1 unverifiable</span>
+          <a href="https://github.com/marouane-benikkou/agent-receipt/pull/3#issuecomment-8153176727">The real comment &rarr;</a>
+        </div>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <h2>What the verdict rests on</h2>
+    <p class="section-sub">Every verdict comes from something the runner read in that same job. There is no model in the loop and no API key to configure.</p>
+    <div class="steps">
+      <div class="step">
+        <p class="k">Evidence 1</p>
+        <h3>The test command</h3>
+        <p>You pass <code>test-command: npm test</code>. It runs in the job, and its exit status is the evidence for "all tests pass". Exit 0 verifies. Anything else contradicts.</p>
+      </div>
+      <div class="step">
+        <p class="k">Evidence 2</p>
+        <h3>The diff</h3>
+        <p>"Added <code>src/lib/retry.mjs</code>" is checked against the files the pull request actually changes. A path that is not in the diff contradicts the claim.</p>
+      </div>
+      <div class="step">
+        <p class="k">Evidence 3</p>
+        <h3>The commits</h3>
+        <p>A claim like "3 commits" is compared with the commit list of the pull request.</p>
+      </div>
+      <div class="step">
+        <p class="k">Evidence 4</p>
+        <h3>The workflow conclusions</h3>
+        <p>"Deployed to production" needs a completed deploy run for the head commit. A failed deploy contradicts it; a deploy outside GitHub Actions stays Unverifiable.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="limits">
+  <div class="wrap">
+    <h2>What it cannot catch</h2>
+    <p class="section-sub">This is the honest part, and it is why the third verdict exists.</p>
+    <ul class="limits">
+      <li><strong>It is pattern matching, not reading.</strong> No model, no API key. A claim worded in a way the patterns miss is not checked, and a claim it cannot tie to evidence is reported Unverifiable rather than passed.</li>
+      <li><strong>A green test can still test nothing.</strong> The receipt says the command exited 0, not that the feature works. An agent that writes a test asserting nothing gets Verified on that claim.</li>
+      <li><strong>File claims are about presence, not content.</strong> It checks the path is in the diff, not that the file does what the claim says.</li>
+      <li><strong>Deploys outside GitHub Actions stay Unverifiable.</strong></li>
+      <li><strong>Pull requests from forks get a read-only token</strong>, so the comment cannot be posted; the verdict still lands in the job summary.</li>
+      <li><strong>It does not replace review.</strong> It answers one question: does the evidence in this run back what the agent said?</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>Agent Receipt &middot; MIT &middot; <a href="https://github.com/marouane-benikkou/agent-receipt">github.com/marouane-benikkou/agent-receipt</a></p>
+    <p>No API keys. The Action calls only the GitHub API with the workflow token, and the code never leaves the run.</p>
+  </div>
+</footer>
+
+</body>
+</html>
