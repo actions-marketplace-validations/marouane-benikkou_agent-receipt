@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyClaim, judge, expectedChange } from '../src/claims.mjs';
+import { classifyClaim, judge, expectedChange, pathsIn } from '../src/claims.mjs';
 
 const file = (status) => ({ files: [{ path: 'src/a.mjs', status, additions: 4, deletions: 1 }] });
 const claim = (text) => classifyClaim(text);
@@ -41,4 +41,18 @@ test('a bare path mention cannot be verified by a deletion', () => {
 test('the evidence line names the real change', () => {
   assert.match(judge(claim('Added `src/a.mjs`.'), file('modified')).evidence, /was modified, the claim says added/);
   assert.match(judge(claim('Removed `src/a.mjs`.'), file('added')).evidence, /was added, the claim says deleted/);
+});
+
+test('files at the repository root are file claims too', () => {
+  const claim = classifyClaim('Added `README.md` with a note about the selftest.');
+  assert.equal(claim.kind, 'files');
+  assert.deepEqual(claim.paths, ['README.md']);
+  assert.equal(claim.expect, 'added');
+  assert.equal(judge(claim, { files: [{ path: 'README.md', status: 'modified', additions: 1, deletions: 0 }] }).verdict, 'false_ok');
+  assert.equal(judge(claim, { files: [{ path: 'README.md', status: 'added', additions: 1, deletions: 0 }] }).verdict, 'verified');
+});
+
+test('version numbers and abbreviations are not paths', () => {
+  assert.deepEqual(pathsIn('Released v1.0.0, see e.g. the notes.'), []);
+  assert.deepEqual(pathsIn('Bumped package.json to 2.0.0.'), ['package.json']);
 });

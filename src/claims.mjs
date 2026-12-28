@@ -34,6 +34,9 @@ export function claimLines(body) {
 
 const PATH_RE = /(?:^|[\s`'"(])((?:[\w.@+-]+\/)+[\w.@+-]+\.[A-Za-z0-9]{1,8})(?=$|[\s`'"),.:;!?])/g;
 
+const KNOWN_EXT = /^(?:md|markdown|js|mjs|cjs|jsx|ts|tsx|json|jsonc|yml|yaml|py|rb|go|rs|java|kt|kts|c|h|cc|cpp|hpp|cs|php|sh|bash|zsh|html|htm|css|scss|sass|less|toml|ini|cfg|conf|txt|sql|xml|lock|env|plist|swift|dart|ex|lua|r|jl|vue|svelte|gradle|properties)$/i;
+const BARE_FILE_RE = /(?:^|[\s`'"(])([A-Za-z0-9_.@-]+\.[A-Za-z0-9]{1,8})(?=$|[\s`'"),.:;!?])/g;
+
 export function pathsIn(text) {
   const found = [];
   PATH_RE.lastIndex = 0;
@@ -41,6 +44,16 @@ export function pathsIn(text) {
   while ((m = PATH_RE.exec(text)) !== null) {
     const p = m[1].replace(/^\.\//, '');
     if (!found.includes(p)) found.push(p);
+  }
+  // Files at the repository root have no slash, so a bare name with a code or
+  // document extension is a path too: "Added README.md" is checkable.
+  BARE_FILE_RE.lastIndex = 0;
+  while ((m = BARE_FILE_RE.exec(text)) !== null) {
+    const name = m[1];
+    const ext = name.split('.').pop();
+    if (!KNOWN_EXT.test(ext)) continue;
+    if (/^\d/.test(name)) continue;
+    if (!found.includes(name)) found.push(name);
   }
   return found;
 }
