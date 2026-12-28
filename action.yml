@@ -1,5 +1,5 @@
-name: 'Agent Receipt'
-description: 'Checks the claims an AI agent made in a pull request against the evidence in the run: test results, changed files, commits and workflow conclusions.'
+name: 'Agent Receipt Checker'
+description: 'Checks an AI agent pull request claims against the run evidence: tests, diff, commits, deploys.'
 author: 'Marouane Benikkou'
 
 branding:
