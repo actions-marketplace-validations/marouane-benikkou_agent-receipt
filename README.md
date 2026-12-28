@@ -1,6 +1,6 @@
 # Agent Receipt
 
-[![Agent Receipt](https://github.com/marouane-benikkou/agent-receipt/actions/workflows/agent-receipt.yml/badge.svg)](https://github.com/marouane-benikkou/agent-receipt/actions/workflows/agent-receipt.yml)
+[![CI](https://github.com/marouane-benikkou/agent-receipt/actions/workflows/ci.yml/badge.svg)](https://github.com/marouane-benikkou/agent-receipt/actions/workflows/ci.yml)
 ![Agent claims verified](https://img.shields.io/badge/agent%20claims-verified-brightgreen)
 
 > **Your AI agent said "done". Agent Receipt checks if it actually did it.**
