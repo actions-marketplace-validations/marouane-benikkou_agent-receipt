@@ -58,6 +58,15 @@ const COMMIT_CLAIM = /\b(\d+)\s+commits?\b/i;
 
 const ACTION_VERB = /\b(?:fix|fixes|fixed|implement(?:s|ed)?|add(?:s|ed)?|refactor(?:s|ed)?|improv(?:e|es|ed)|updat(?:e|es|ed)|chang(?:e|es|ed)|renam(?:e|es|ed)|optimi[sz](?:e|es|ed)|handl(?:e|es|ed)|support(?:s|ed)?|wrote|written|complet(?:e|es|ed)|clean(?:s|ed)?\s+up|remov(?:e|es|ed)|delet(?:e|es|ed)|bump(?:s|ed)?|migrat(?:e|es|ed)|document(?:s|ed)?|speed(?:s|ed)?\s+up|reduc(?:e|es|ed)|prevent(?:s|ed)?)\b/i;
 
+// Which change the claim asserts: added, removed, modified, or just present.
+export function expectedChange(text) {
+  const t = String(text || '');
+  if (/\b(?:delet|remov)\w*\b/i.test(t)) return 'removed';
+  if (/\b(?:add|adds|added|adding|create|creates|created|creating|introduc(?:e|es|ed)|new file)\b/i.test(t)) return 'added';
+  if (/\b(?:modif\w*|updat\w*|chang\w*|refactor\w*|fix(?:es|ed)?|renam\w*|bump(?:s|ed)?|migrat\w*|rewrit\w*|tweak\w*)\b/i.test(t)) return 'modified';
+  return 'present';
+}
+
 export function classifyClaim(text) {
   const t = String(text || '').trim();
   if (!t) return null;
@@ -67,8 +76,7 @@ export function classifyClaim(text) {
   if (c) return { kind: 'commits', text: t, count: Number(c[1]) };
   const paths = pathsIn(t);
   if (paths.length) {
-    const removed = /\b(?:delet|remov)\w*\b/i.test(t);
-    return { kind: 'files', text: t, paths, expect: removed ? 'removed' : 'present' };
+    return { kind: 'files', text: t, paths, expect: expectedChange(t) };
   }
   if (ACTION_VERB.test(t)) return { kind: 'other', text: t };
   return null;
@@ -76,6 +84,28 @@ export function classifyClaim(text) {
 
 export function extractClaims(body) {
   return claimLines(body).map(classifyClaim).filter(Boolean);
+}
+
+const STATUS_WORDS = { added: 'added', modified: 'modified', removed: 'deleted', renamed: 'renamed' };
+
+export function changeEvidence(path, expect, file) {
+  const status = file.status;
+  const size = `(+${file.additions ?? 0}/-${file.deletions ?? 0})`;
+  const what = STATUS_WORDS[status] || status;
+  const ok = (() => {
+    if (expect === 'added') return status === 'added';
+    if (expect === 'removed') return status === 'removed';
+    // "changed / updated / fixed" is satisfied by a modification or by a brand new file,
+    // but not by a deletion.
+    if (expect === 'modified') return status === 'modified' || status === 'added';
+    return status !== 'removed';
+  })();
+  if (ok) return { ok, evidence: `\`${path}\` ${what} ${size}` };
+  if (expect === 'present') {
+    return { ok, evidence: `\`${path}\` was ${what}, but the claim lists it as a change` };
+  }
+  const wanted = { added: 'added', removed: 'deleted', modified: 'changed' }[expect];
+  return { ok, evidence: `\`${path}\` was ${what}, the claim says ${wanted}` };
 }
 
 function row(claim, verdict, evidence) {
@@ -107,19 +137,9 @@ export function judge(claim, ev) {
         parts.push(`\`${p}\` is not in this diff`);
         continue;
       }
-      if (claim.expect === 'removed') {
-        if (f.status === 'removed') {
-          parts.push(`\`${p}\` deleted in this diff`);
-        } else {
-          verdict = 'false_ok';
-          parts.push(`\`${p}\` is ${f.status}, not deleted`);
-        }
-      } else if (f.status === 'removed') {
-        verdict = 'false_ok';
-        parts.push(`\`${p}\` was deleted, not added`);
-      } else {
-        parts.push(`\`${p}\` ${f.status} (+${f.additions}/-${f.deletions})`);
-      }
+      const { ok, evidence } = changeEvidence(p, claim.expect, f);
+      if (!ok) verdict = 'false_ok';
+      parts.push(evidence);
     }
     return row(claim, verdict, parts.join('; '));
   }

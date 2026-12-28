@@ -55,11 +55,16 @@
     font: 14px/1.5 var(--mono); color: var(--ink);
   }
   pre.install .dim { color: var(--muted); }
+  .hint { margin: 14px 0 0; font-size: 14px; color: var(--muted); max-width: 760px; }
+  .hint code { font: 13px/1.5 var(--mono); background: #fff; padding: 1px 5px; border-radius: 5px; border: 1px solid var(--line); }
 
   section { padding: 56px 0; border-bottom: 1px solid var(--line); }
   h2 { margin: 0 0 8px; font-size: 26px; letter-spacing: -.01em; }
   .section-sub { margin: 0 0 32px; color: var(--muted); max-width: 680px; }
 
+  .shot { margin: 0 0 32px; }
+  .shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }
+  .shot figcaption { margin-top: 8px; font-size: 13px; color: var(--muted); }
   .cards { display: grid; gap: 24px; grid-template-columns: 1fr; }
   .card table { table-layout: fixed; }
   .card td { overflow-wrap: anywhere; }
@@ -114,8 +119,23 @@
       <a class="btn primary" href="https://github.com/marouane-benikkou/agent-receipt">Get it on GitHub</a>
       <a class="btn" href="#demo">See a lying PR caught</a>
     </div>
-    <pre class="install"><span class="dim"># the whole install, inside a workflow that runs on pull_request</span>
-- uses: marouane-benikkou/agent-receipt@v1</pre>
+    <pre class="install"><code><span class="dim"># .github/workflows/agent-receipt.yml</span>
+name: Agent Receipt
+on: [pull_request]
+permissions:
+  contents: read
+  pull-requests: write   <span class="dim"># post the comment</span>
+  actions: read          <span class="dim"># read deploy runs</span>
+jobs:
+  receipt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: marouane-benikkou/agent-receipt@v1   <span class="dim"># the Action</span>
+        with:
+          test-command: npm test                  <span class="dim"># the evidence</span>
+</code></pre>
+    <p class="hint">The Action is the <code>uses:</code> line. The rest is what makes that line work: without <code>checkout</code> the tests have no code, without <code>pull-requests: write</code> the comment cannot be posted, and without <code>test-command</code> a "tests pass" claim is reported Unverifiable instead of Verified. No API key, no secret: the workflow token is the only credential.</p>
   </div>
 </header>
 
@@ -123,6 +143,10 @@
   <div class="wrap">
     <h2>Three pull requests, three verdicts</h2>
     <p class="section-sub">These are real pull requests in <a href="https://github.com/marouane-benikkou/agent-receipt">the public repository</a>, written to look like agent output. Each link goes to the actual comment the Action posted. Nothing on this page is a mock-up.</p>
+    <figure class="shot">
+      <img src="demo.gif" alt="The real comment from PR #2, as the page scrolls down to it" width="960" height="540" loading="lazy">
+      <figcaption>The real comment on PR #2, captured from the pull request page itself.</figcaption>
+    </figure>
 
     <div class="cards">
 
@@ -200,7 +224,7 @@
       <div class="step">
         <p class="k">Evidence 2</p>
         <h3>The diff</h3>
-        <p>"Added <code>src/lib/retry.mjs</code>" is checked against the files the pull request actually changes. A path that is not in the diff contradicts the claim.</p>
+        <p>"Added <code>src/lib/retry.mjs</code>" is checked against the files the pull request changes and how it changes them: a modified file is not "added", a deleted file is not "added", and a path missing from the diff contradicts the claim.</p>
       </div>
       <div class="step">
         <p class="k">Evidence 3</p>
@@ -233,7 +257,8 @@
 
 <footer>
   <div class="wrap">
-    <p>Agent Receipt &middot; MIT &middot; <a href="https://github.com/marouane-benikkou/agent-receipt">github.com/marouane-benikkou/agent-receipt</a></p>
+    <p>Agent Receipt &middot; MIT &middot; built by <a href="https://github.com/marouane-benikkou">Marouane Benikkou</a></p>
+    <p><a href="https://github.com/marouane-benikkou/agent-receipt">github.com/marouane-benikkou/agent-receipt</a></p>
     <p>No API keys. The Action calls only the GitHub API with the workflow token, and the code never leaves the run.</p>
   </div>
 </footer>

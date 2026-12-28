@@ -33,7 +33,7 @@ test('file claims carry every path mentioned', () => {
   const claim = classifyClaim('Added `src/lib/slug.mjs` and `test/slug.test.mjs` for it.');
   assert.equal(claim.kind, 'files');
   assert.deepEqual(claim.paths, ['src/lib/slug.mjs', 'test/slug.test.mjs']);
-  assert.equal(claim.expect, 'present');
+  assert.equal(claim.expect, 'added');
 });
 
 test('deletion claims expect the file to be removed', () => {
